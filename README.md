@@ -55,7 +55,7 @@ The notebook's sample output has no images or residuals behind it, so I checked 
 | NPZ and JSON files reloaded with `load_parameters()` | identical camera matrix and distortion |
 | `live`, `undistort_interactive` and `reprojection` modes, with a stand-in camera and windows | all ran; the live mode saved 12 frames and calibrated |
 
-These are the numbers of a run on 11 December 2026 (Python 3.11, OpenCV 5.1.0, NumPy 2.4.6, Linux, 16 s). The noise generator is seeded, so a rerun with the same library versions prints the same values. The fitted coefficients were $k_1 = -0.1802$, $k_2 = 0.0443$, $p_1 = 0.0012$, $p_2 = -0.0011$ and $k_3 = -0.0123$. The residual distance of the corrected corners comes mostly from the fitted principal point, which sits 0.6 px from the known one.
+These are the numbers of a run on 11 December 2026 (Python 3.11, OpenCV 5.1.0, NumPy 2.4.6, Linux, 16 s). The noise generator is seeded, so a rerun with the same library versions prints the same values. The fitted coefficients were $k_1 = -0.1802$, $k_2 = 0.0443$, $p_1 = 0.0012$, $p_2 = -0.0011$ and $k_3 = -0.0123$. The fitted principal point sits 0.6 px from the known one horizontally and 0.1 px vertically.
 
 ![Bar chart of the reprojection RMS of every view: between 0.04 and 0.14 px for the 12 fitted views and between 0.05 and 0.08 px for the 4 held-out views](docs/images/synthetic-per-view-reprojection-rms.png)
 
