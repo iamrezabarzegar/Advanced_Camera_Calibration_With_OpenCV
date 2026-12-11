@@ -1,0 +1,4 @@
+opencv-python>=4.5
+numpy>=1.21
+# only for examples/synthetic_check.py
+matplotlib>=3.5

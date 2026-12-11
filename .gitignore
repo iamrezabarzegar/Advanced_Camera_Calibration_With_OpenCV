@@ -3,3 +3,11 @@
 /calib_images/
 /calibration_data.npz
 /calibration_data.json
+/synthetic_output/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+.vscode/
+.DS_Store
