@@ -12,8 +12,8 @@ the known camera:
 4. NPZ and JSON outputs reloaded through load_parameters();
 5. the live-capture, interactive-correction and reprojection modes, with the
    camera and the display windows replaced by stand-ins;
-6. corner refinement on three strongly tilted views with main.py's 23 x 23
-   pixel window and with a 15 x 15 window.
+6. corner refinement on three strongly tilted views with main.py's window and
+   with the fixed 23 x 23 pixel window the code used until December 2026.
 
 It prints a summary, writes summary.json and saves the figures used in the
 README. Every image is synthetic, so the results check the code, not the
@@ -94,13 +94,16 @@ def objp():
     return p
 
 
-def detect(img, criteria, win=(11, 11)):
-    """The detection and refinement steps of main.py, with a choice of window."""
+def detect(img, cal, win=None):
+    """Detection and refinement as main.py does them; win=(11, 11) forces the original fixed window."""
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     found, corners = cv2.findChessboardCorners(gray, (INNER, INNER), None)
     if not found:
-        return None
-    return cv2.cornerSubPix(gray, corners, win, (-1, -1), criteria)
+        return None, None
+    window = cal._refine_window(corners)
+    if win is None:
+        return cal._refine_corners(gray, corners), window
+    return cv2.cornerSubPix(gray, corners, win, (-1, -1), cal.criteria), win
 
 
 def align(obs, truth):
@@ -206,7 +209,7 @@ def main():
         R, t0 = pose(*p)
         img = render(R, t0, rng)
         held_images.append(img)
-        obs = detect(img, cal.criteria)
+        obs, _ = detect(img, cal)
         ok, rv, tv = cv2.solvePnP(board, obs, K, D)
         proj, _ = cv2.projectPoints(board, rv, tv, K, D)
         held_rms.append(rms(obs, proj)); held_obs.append(obs); held_proj.append(proj)
@@ -257,10 +260,11 @@ def main():
         truth, _ = cv2.projectPoints(board, cv2.Rodrigues(R)[0], t0, K_TRUE, D_TRUE)
         g = truth.reshape(INNER, INNER, 2)
         narrow = float(min(np.linalg.norm(np.diff(g, axis=0), axis=2).min(), np.linalg.norm(np.diff(g, axis=1), axis=2).min()))
-        c23, c15 = detect(img, cal.criteria, (11, 11)), detect(img, cal.criteria, (7, 7))
-        tilt.append({'pose': p, 'narrowest_square_px': narrow,
-                     'rms_23x23_px': None if c23 is None else rms(align(c23, truth), truth),
-                     'rms_15x15_px': None if c15 is None else rms(align(c15, truth), truth)})
+        c23, _ = detect(img, cal, (11, 11))
+        cnew, window = detect(img, cal)
+        tilt.append({'pose': p, 'narrowest_square_px': narrow, 'main_window': list(window) if window else None,
+                     'rms_fixed_23x23_px': None if c23 is None else rms(align(c23, truth), truth),
+                     'rms_main_px': None if cnew is None else rms(align(cnew, truth), truth)})
     summary['tilted_views'] = tilt
 
     # Figures for the README.
@@ -301,9 +305,9 @@ def main():
     print('NPZ and JSON reload identical: %s' % summary['npz_json_identical'])
     print('Live capture stand-in: %d images saved, calibrated: %s' % (summary['live_mode_saved'], summary['live_mode_calibrated']))
     for t in tilt:
-        print('Tilted view, narrowest square %.1f px: corner RMS %s px (23 x 23 window), %s px (15 x 15)'
-              % (t['narrowest_square_px'], 'not found' if t['rms_23x23_px'] is None else '%.2f' % t['rms_23x23_px'],
-                 'not found' if t['rms_15x15_px'] is None else '%.2f' % t['rms_15x15_px']))
+        print('Tilted view, narrowest square %.1f px: corner RMS %s px with the old fixed 23 x 23 window, %s px with main.py (half-window %s)'
+              % (t['narrowest_square_px'], 'not found' if t['rms_fixed_23x23_px'] is None else '%.2f' % t['rms_fixed_23x23_px'],
+                 'not found' if t['rms_main_px'] is None else '%.2f' % t['rms_main_px'], t['main_window']))
     print('Figures and summary.json written to %s' % os.path.abspath(args.out))
     shutil.rmtree(work, ignore_errors=True)
 
