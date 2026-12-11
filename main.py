@@ -36,6 +36,23 @@ class CameraCalibrator:
             os.makedirs(path)
             print(f"Directory '{path}' was created.")
 
+    def _refine_window(self, corners):
+        """Half-size of the cornerSubPix search window.
+
+        (11, 11), a 23 x 23 pixel window, as long as the board's narrowest square is at
+        least 24 pixels wide. For smaller or steeply tilted boards the window shrinks to
+        less than half a square, so it never reaches a neighboring corner.
+        """
+        grid = corners.reshape(self.chessboard_dims[1], self.chessboard_dims[0], 2)
+        spacing = min(np.linalg.norm(np.diff(grid, axis=0), axis=2).min(),
+                      np.linalg.norm(np.diff(grid, axis=1), axis=2).min())
+        half = int(max(2, min(11, spacing // 2 - 1)))
+        return (half, half)
+
+    def _refine_corners(self, gray, corners):
+        """Refines detected corners to subpixel accuracy with a window that fits the board."""
+        return cv2.cornerSubPix(gray, corners, self._refine_window(corners), (-1, -1), self.criteria)
+
     def calibrate_from_live_feed(self, camera_index=0):
         # Implementation from previous version...
         print("\nStarting live calibration capture...")
@@ -89,7 +106,7 @@ class CameraCalibrator:
             ret, corners = cv2.findChessboardCorners(gray, self.chessboard_dims, None)
             if ret:
                 self.obj_points.append(self.objp)
-                refined_corners = cv2.cornerSubPix(gray, corners, (11, 11), (-1, -1), self.criteria)
+                refined_corners = self._refine_corners(gray, corners)
                 self.img_points.append(refined_corners)
             else:
                 print(f"Chessboard not found in {fname}. Skipping.")
@@ -220,7 +237,7 @@ class CameraCalibrator:
             found, corners = cv2.findChessboardCorners(gray, self.chessboard_dims, None)
 
             if found:
-                refined_corners = cv2.cornerSubPix(gray, corners, (11, 11), (-1, -1), self.criteria)
+                refined_corners = self._refine_corners(gray, corners)
                 ret, rvec, tvec = cv2.solvePnP(self.objp, refined_corners, cam_matrix, dist_coeffs)
 
                 # Reproject 3D points back to image plane
